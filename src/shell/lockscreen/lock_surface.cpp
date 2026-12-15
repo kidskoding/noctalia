@@ -1713,7 +1713,6 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
   const bool showHeaderUser = structuredHeader && loginStyle.showUser;
   const bool showHeaderTime = loginStyle.showTime;
   const bool showHeaderWifi = structuredHeader && loginStyle.showWifi && m_network != nullptr;
-  // shortcut: notifications are read on each lock redraw (clock tick at the latest), not pushed; hook the manager's state callback if it must be instant
   const bool showHeaderNotifications = structuredHeader && loginStyle.showNotifications && m_notifications != nullptr;
   const AudioNode* defaultSink = m_audio != nullptr ? m_audio->defaultSink() : nullptr;
   const bool showHeaderAudio = structuredHeader && loginStyle.showAudio && defaultSink != nullptr;
@@ -1743,7 +1742,6 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
     const float columnGap = (headerColumns >= 5 ? Style::spaceMd : Style::spaceLg * 1.5F) * contentScale;
     const bool showCapsLock = loginStyle.showCapsLock && m_capsLock;
     const float groupHeight = rows.info - (showCapsLock ? headerWarningHeight : 0.0F);
-    // network names run long, so the wifi column gets a wider share
     constexpr float kWifiColumnShare = 1.5F;
     const float columnCount = static_cast<float>(headerColumns);
     const float columnUnits = columnCount + (showHeaderWifi ? kWifiColumnShare - 1.0F : 0.0F);
@@ -1815,7 +1813,6 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
       );
     };
 
-    // match the bar widgets' icon colors so the lock card reads the same as the bar
     const auto barWidgetColor = [this](const char* widget, const char* key, ColorRole fallback) {
       ColorSpec color = colorSpecFromRole(fallback);
       if (m_config != nullptr) {
@@ -1850,7 +1847,6 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
         if (iconPaths.size() >= m_headerNotificationIconImages.size()) {
           continue;
         }
-        // App identity only: notification images can carry message content (avatars, previews).
         std::string name = it->notification.desktopEntry.value_or(it->notification.icon.value_or(""));
         if (name.empty() || name.front() == '/' || name.starts_with("file:")) {
           continue;
@@ -1890,10 +1886,11 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
 
     if (showHeaderAudio) {
       const int volume = static_cast<int>(std::lround(defaultSink->volume * 100.0F));
-      m_headerAudio.glyph->setGlyph(audioVolumeGlyph(defaultSink->volume, defaultSink->muted, false, defaultSink->headphones));
+      const bool silent = defaultSink->muted || volume == 0;
+      m_headerAudio.glyph->setGlyph(audioVolumeGlyph(defaultSink->volume, silent, false, defaultSink->headphones));
       m_headerAudio.glyph->setColor(
-          defaultSink->muted ? barWidgetColor("volume", "mute_color", ColorRole::Error)
-                             : barWidgetColor("volume", "icon_color", ColorRole::Secondary)
+          silent ? barWidgetColor("volume", "mute_color", ColorRole::Error)
+                 : barWidgetColor("volume", "icon_color", ColorRole::Secondary)
       );
       m_headerAudio.value->setText(std::format("{}%", volume));
       m_headerAudio.caption->setText(defaultSink->muted ? "Muted" : (defaultSink->headphones ? "Headphones" : "Speakers"));
